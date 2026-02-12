@@ -1,0 +1,392 @@
+{
+  "name": "Automated LinkedIn Content Generation and Posting",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "080bef81-ce61-4198-a8cd-448e9d0ae6ff",
+      "name": "Daily Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "sheetName",
+              "value": "LinkedIn Topics",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "contentColumn",
+              "value": "Topic",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "statusColumn",
+              "value": "Status",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "739ca9c7-a4ec-47b8-a06d-de66f2b45697",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1v-kxuNGkF_3KDOdLemK_mlBIq1CNX-i6cMV0jKDGiCs",
+          "mode": "list",
+          "cachedResultName": "Linkedin",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1v-kxuNGkF_3KDOdLemK_mlBIq1CNX-i6cMV0jKDGiCs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1v-kxuNGkF_3KDOdLemK_mlBIq1CNX-i6cMV0jKDGiCs/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "a5a67165-f569-41e3-bd93-9070290fbf22",
+      "name": "Get Topic from Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        704,
+        400
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1olAWIwKXDBFGRnq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Search the web for current information and research on any topic. Use this to gather facts, statistics, and recent developments related to the LinkedIn post topic.",
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"={{ $fromAI('search_query', 'The search query to research') }}\",\n  \"api_key\": \"<__PLACEHOLDER_VALUE__TAVILY_API_KEY__>\"\n}",
+        "options": {}
+      },
+      "id": "05619d5d-f2be-4f60-bc77-046fb0671cb9",
+      "name": "Tavily Research Tool",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1056,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Based on the topic \"={{ $json.Topic }}\", research current information using the Tavily Search tool and create an engaging LinkedIn post.\n\nThe post should:\n- Be 150-300 words\n- Include relevant insights from your research\n- Have a professional yet conversational tone\n- Include a clear call-to-action\n- Be formatted for LinkedIn readability (short paragraphs, line breaks)\n\nProvide the content and 3-5 relevant hashtags.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a professional LinkedIn content creator. Your role is to research topics and create engaging, professional LinkedIn posts that drive engagement and provide value to readers."
+        }
+      },
+      "id": "d963505e-bccf-404a-b209-ea2d58f2f973",
+      "name": "Generate LinkedIn Content",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        984,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"content\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"The LinkedIn post content\"\n\t\t},\n\t\t\"hashtags\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Relevant hashtags for the post\"\n\t\t}\n\t},\n\t\"required\": [\"content\", \"hashtags\"]\n}"
+      },
+      "id": "1880faf6-4fe5-4a1f-9b7d-0ab4940cd4f7",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1184,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "Topic",
+              "value": "={{ $('Get Topic from Sheet').item.json.Topic }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "Generated Content",
+              "value": "={{ $json.output.content }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "Hashtags",
+              "value": "={{ $json.output.hashtags }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "Date Generated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "Status",
+              "value": "Posted",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b3d414c7-9f26-48c4-8ed4-a39175a33b53",
+      "name": "Prepare Content for Storage",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1392,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1rQ2EwuusypHG75Mwu8CnFiigrw90KerH4w8axu4vq1o",
+          "mode": "list",
+          "cachedResultName": "Linkedin_output",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1rQ2EwuusypHG75Mwu8CnFiigrw90KerH4w8axu4vq1o/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1rQ2EwuusypHG75Mwu8CnFiigrw90KerH4w8axu4vq1o/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d719c024-7aa1-478c-b170-d9ccd7b6c9ff",
+      "name": "Store Content in Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1616,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1olAWIwKXDBFGRnq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $json['Generated Content'] + '\\n\\n' + $json.Hashtags }}",
+        "additionalFields": {
+          "visibility": "PUBLIC"
+        }
+      },
+      "id": "bc81ce37-6ac8-417d-a640-8e7f269012d7",
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        496
+      ],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "hdkPnmuJyIz5n1JN",
+          "name": "LinkedIn account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "tngtech/tng-r1t-chimera:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        912,
+        624
+      ],
+      "id": "b582dc8f-82ca-4df3-a0e6-2be321973be5",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "zMZQ13kFRuO4dBYk",
+          "name": "OpenRouter account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Get Topic from Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Topic from Sheet": {
+      "main": [
+        [
+          {
+            "node": "Generate LinkedIn Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tavily Research Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "Generate LinkedIn Content",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate LinkedIn Content",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate LinkedIn Content": {
+      "main": [
+        [
+          {
+            "node": "Prepare Content for Storage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Content for Storage": {
+      "main": [
+        [
+          {
+            "node": "Store Content in Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post to LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate LinkedIn Content",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d61438de-9d80-443e-9df4-f50e9fc79c10",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cf72a752fc40803f44290e68bad96d020b95be9b10f6c26819d58fa69049d178"
+  },
+  "id": "cmSYfhrp_gW5ahgtNGUdn",
+  "tags": []
+}
